@@ -542,10 +542,15 @@ if __name__ == "__main__":
     model_args = lp.extract(args)
     
     # load dynamic info
-    if "segment" in args.caseid:
-            from scene.Waymo_Dynamic_dataloader import Waymo_Dataloader as GT_Dataloader
+    use_gwm = os.path.isdir(os.path.join(args.source_path, "lidar")) and os.path.isdir(
+        os.path.join(args.source_path, "lidar_pose")
+    )
+    if use_gwm:
+        from scene.GWM_Dataloader import GWM_Dataloader as GT_Dataloader
+    elif "segment" in args.caseid or os.path.isdir(os.path.join(args.source_path, "meta_infos")):
+        from scene.Waymo_Dynamic_dataloader import Waymo_Dataloader as GT_Dataloader
     else:
-        from scene.GT_Dynamic_dataloader import GT_Dataloader
+        from scene.Waymo_Dynamic_dataloader import Waymo_Dataloader as GT_Dataloader
 
     # **dataPartitionSimple**: Divide into a block every 50 frames (simple implementation)
     # **dataPartition** : Divide blocks according to scene scale （You need to adjust the parameters according to the data set）

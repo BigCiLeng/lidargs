@@ -241,10 +241,15 @@ if __name__ == "__main__":
     safe_state(args.quiet)
     model_args = model.extract(args)    
 
-    if "segment" in args.caseid:
-            from scene.Waymo_Dynamic_dataloader import Waymo_Dataloader as GT_Dataloader
+    use_gwm = os.path.isdir(os.path.join(args.source_path, "lidar")) and os.path.isdir(
+        os.path.join(args.source_path, "lidar_pose")
+    )
+    if use_gwm:
+        from scene.GWM_Dataloader import GWM_Dataloader as GT_Dataloader
+    elif "segment" in args.caseid or os.path.isdir(os.path.join(args.source_path, "meta_infos")):
+        from scene.Waymo_Dynamic_dataloader import Waymo_Dataloader as GT_Dataloader
     else:
-        from scene.GT_Dynamic_dataloader import GT_Dataloader
+        from scene.Waymo_Dynamic_dataloader import Waymo_Dataloader as GT_Dataloader
     block_info_with_extend, block_info_without_extend, _, __ = getBlockInfo(args.blockinfo)
     for block_id, train_frame_times in block_info_without_extend.items():
         gt_dynamic_model = GT_Dataloader(model_args, train=False, train_frame_times=train_frame_times)

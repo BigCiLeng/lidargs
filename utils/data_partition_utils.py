@@ -3,6 +3,7 @@ import sys
 import pickle
 import math
 import json
+import os
 import numpy as np
 from collections import OrderedDict
 from .colmap_data_io_utils import readExtrinsicsText, qvec2rotmat
@@ -14,26 +15,38 @@ chunk_min_image = 30
 def getInfo(args):
     pkl_file_name = args.caseid + ".pkl"
     meta_file = os.path.join(args.source_path, "meta_infos", pkl_file_name)
-    meta_info = pickle.load(open(meta_file, "rb"))
-    print("Total frame number: ", len(meta_info["frames"]))
-    
+    if os.path.exists(meta_file):
+        meta_info = pickle.load(open(meta_file, "rb"))
+        frames = meta_info["frames"]
+        print("Total frame number: ", len(frames))
+        frame_entries = []
+        for info in frames:
+            if "optimized_pose" in info:
+                lidar_to_world = info["optimized_pose"]
+            else:
+                lidar_to_world = info["lidar2world"]
+            frame_entries.append((info["log_time_stamp"], lidar_to_world))
+    else:
+        lidar_pose_dir = os.path.join(args.source_path, "lidar_pose")
+        pose_files = sorted([name for name in os.listdir(lidar_pose_dir) if name.endswith(".txt")])
+        print("Total frame number: ", len(pose_files))
+        frame_entries = []
+        for name in pose_files:
+            frame_id = int(os.path.splitext(name)[0])
+            lidar_to_world = np.loadtxt(os.path.join(lidar_pose_dir, name))
+            frame_entries.append((frame_id, lidar_to_world))
+
     max_x = -sys.maxsize
     max_y = -sys.maxsize
     min_x = sys.maxsize
     min_y = sys.maxsize
     time_with_pose = {}
-    for idx, info in enumerate(meta_info["frames"]):
-        # if idx<50: continue
-        # if idx>=100: break
-        if 'optimized_pose' in info: 
-            lidar_to_world = info["optimized_pose"] 
-        else: 
-            lidar_to_world = info["lidar2world"] 
+    for timestamp, lidar_to_world in frame_entries:
         min_x = min(min_x, float(lidar_to_world[0, 3]))
         min_y = min(min_y, float(lidar_to_world[1, 3]))
         max_x = max(max_x, float(lidar_to_world[0, 3]))
         max_y = max(max_y, float(lidar_to_world[1, 3]))
-        time_with_pose[info["log_time_stamp"]] = (float(lidar_to_world[0, 3]), float(lidar_to_world[1, 3]))
+        time_with_pose[int(timestamp)] = (float(lidar_to_world[0, 3]), float(lidar_to_world[1, 3]))
 
     min_x = math.floor(min_x)
     min_y = math.floor(min_y)
@@ -222,11 +235,17 @@ def judgeWhichBlock(sim_baselidar_to_world_pose, block_id_with_rect, log=None):
 def dataPartitionSimple(args, single_block_test=True):
     time_with_pose, min_x, min_y, max_x, max_y = getInfo(args)
 
-    all_timestamp = list(time_with_pose.keys())
+    all_timestamp = sorted(time_with_pose.keys())
     if single_block_test:
-        block_time = {
-            0: all_timestamp[50:100]
-        }    
+        if len(all_timestamp) >= 100:
+            block_time = {
+                0: all_timestamp[50:100]
+            }
+        else:
+            end_idx = min(50, len(all_timestamp))
+            block_time = {
+                0: all_timestamp[:end_idx]
+            }
     else:
         block_time = {
             1: all_timestamp[0:50],

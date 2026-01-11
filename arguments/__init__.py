@@ -50,6 +50,9 @@ class ModelParams(ParamGroup):
         self.caseid = 'Nothing'
         self.block_id = 0
         self.max_depth = 60
+        self.lidar_H = 64
+        self.lidar_W = 2048
+        self.beam_inclinations_path = ""
         self.start_frame = 0
         self.sensorid = 0 # 0 / 1 / 3 / 4
         self.sh_degree = 3
